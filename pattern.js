@@ -77,8 +77,20 @@ document.addEventListener('DOMContentLoaded', () => {
     render();
   }
 
+  function setBack() {
+    if (stitchNumber > 0) {
+      stitchNumber -= 1;
+    } else if (rowIndex > 0) {
+      rowIndex -= 1;
+      stitchNumber = rows[rowIndex].stitchCount;
+    }
+    render();
+  }
+
   document.addEventListener('keydown', (event) => {
-    if (event.code !== 'Space') {
+    if (event.code !== 'Space' && event.code !== 'ArrowRight' && event.code !== 'ArrowDown'
+        && event.key.toLowerCase() !== 'u' && event.code !== 'ArrowLeft' && event.code !== 'ArrowUp'
+    ) {
       return;
     }
 
@@ -92,7 +104,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     event.preventDefault();
     if (!event.repeat) {
-      advance();
+      if (event.code === 'Space' || event.code === 'ArrowRight' || event.code === 'ArrowDown') {
+        advance();
+      }else if ( event.key.toLowerCase() === 'u' ||event.code === 'ArrowLeft' || event.code === 'ArrowUp') {
+        setBack();
+      }
     }
   });
 
