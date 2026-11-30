@@ -1,0 +1,9 @@
+body {
+    background-color: ivory;
+    color: midnightblue;
+}
+
+.row-stitch-count {
+    font-weight: bold;
+    font-size: 1.2em;
+}
