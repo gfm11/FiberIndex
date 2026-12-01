@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let rowIndex = 0;
   let stitchNumber = 0;
   let complete = false;
+  let rowShortcutHeld = false;
 
   function render() {
     const row = rows[rowIndex];
@@ -78,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function setBack() {
-    if (stitchNumber > 0) {
+    if (stitchNumber > 1) {
       stitchNumber -= 1;
     } else if (rowIndex > 0) {
       rowIndex -= 1;
@@ -87,13 +88,31 @@ document.addEventListener('DOMContentLoaded', () => {
     render();
   }
 
-  document.addEventListener('keydown', (event) => {
-    if (event.code !== 'Space' && event.code !== 'ArrowRight' && event.code !== 'ArrowDown'
-        && event.key.toLowerCase() !== 'u' && event.code !== 'ArrowLeft' && event.code !== 'ArrowUp'
-    ) {
-      return;
+  function advanceRow() {
+    if (rowIndex < rows.length - 1) {
+      rowIndex += 1;
+      stitchNumber = 0;
+      complete = false;
     }
+    render();
+  }
 
+  function setBackRow() {
+    if (rowIndex > 0) {
+      if (stitchNumber === 0) {
+        rowIndex -= 1;
+        stitchNumber = 0;
+        complete = false;
+      }else {
+        stitchNumber = 0;
+        complete = false;
+      }
+      
+    }
+    render();
+  }
+
+  document.addEventListener('keydown', (event) => {
     const target = event.target;
     if (
       target instanceof HTMLElement &&
@@ -102,14 +121,46 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    if (event.code === 'KeyR') {
+      rowShortcutHeld = true;
+      return;
+    }
+
+    const isForwardKey =
+      event.code === 'Space' ||
+      event.code === 'ArrowRight' ||
+      event.code === 'ArrowDown';
+    const isBackKey =
+      event.key.toLowerCase() === 'u' ||
+      event.code === 'ArrowLeft' ||
+      event.code === 'ArrowUp';
+
+    if (!isForwardKey && !isBackKey) {
+      return;
+    }
+
     event.preventDefault();
     if (!event.repeat) {
-      if (event.code === 'Space' || event.code === 'ArrowRight' || event.code === 'ArrowDown') {
+      if (rowShortcutHeld && event.code === 'ArrowRight') {
+        advanceRow();
+      } else if (rowShortcutHeld && event.code === 'ArrowLeft') {
+        setBackRow();
+      } else if (isForwardKey) {
         advance();
-      }else if ( event.key.toLowerCase() === 'u' ||event.code === 'ArrowLeft' || event.code === 'ArrowUp') {
+      } else {
         setBack();
       }
     }
+  });
+
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'KeyR') {
+      rowShortcutHeld = false;
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    rowShortcutHeld = false;
   });
 
   render();
