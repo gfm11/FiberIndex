@@ -302,5 +302,98 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  const arduinoButton = document.createElement('button');
+  arduinoButton.textContent = 'Connect Crochet Hook';
+  arduinoButton.type = 'button';
+
+  const arduinoStatus = document.createElement('p');
+  arduinoStatus.textContent = 'Crochet hook is disconnected.';
+  arduinoStatus.setAttribute('role', 'status');
+  arduinoStatus.setAttribute('aria-live', 'polite');
+
+  document.body.prepend(arduinoStatus);
+  document.body.prepend(arduinoButton);
+
+  let serialPort = null;
+  let serialReader = null;
+
+  if (!('serial' in navigator)) {
+    arduinoButton.disabled = true;
+    arduinoStatus.textContent =
+      'Web Serial is not supported. Try Chrome or Edge.';
+  } else {
+    arduinoButton.addEventListener('click', connectArduino);
+  }
+
+  async function connectArduino() {
+    // Clicking again disconnects the Arduino.
+    if (serialPort) {
+      if (serialReader) {
+        await serialReader.cancel();
+      }
+      return;
+    }
+
+    try {
+      arduinoStatus.textContent = 'Select your Arduino...';
+
+      serialPort = await navigator.serial.requestPort();
+      await serialPort.open({ baudRate: 115200 });
+
+      serialReader = serialPort.readable.getReader();
+
+      arduinoButton.textContent = 'Disconnect Crochet Hook';
+      arduinoStatus.textContent = 'Crochet hook connected!';
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await serialReader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          if (line.trim() === 'STITCH') {
+            console.log('Arduino detected a stitch!');
+
+            // Use your existing pattern-tracking function.
+            advance();
+
+            arduinoStatus.textContent = 'Stitch detected!';
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Arduino connection error:', error);
+      arduinoStatus.textContent = 'Arduino connection failed.';
+    } finally {
+      if (serialReader) {
+        serialReader.releaseLock();
+        serialReader = null;
+      }
+
+      if (serialPort) {
+        try {
+          await serialPort.close();
+        } catch (error) {
+          console.error('Error closing Arduino port:', error);
+        }
+        serialPort = null;
+      }
+
+      arduinoButton.textContent = 'Connect Crochet Hook';
+
+      if (arduinoStatus.textContent !== 'Arduino connection failed.') {
+        arduinoStatus.textContent = 'Crochet hook disconnected.';
+      }
+    }
+  }
+
   render();
 });
