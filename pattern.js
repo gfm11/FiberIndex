@@ -163,5 +163,144 @@ document.addEventListener('DOMContentLoaded', () => {
     rowShortcutHeld = false;
   });
 
+    // -----------------------------
+  // VOICE COMMAND CONTROLS
+  // -----------------------------
+
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  const voiceButton = document.createElement('button');
+  voiceButton.textContent = 'Start Voice Control';
+  voiceButton.type = 'button';
+
+  const voiceStatus = document.createElement('p');
+  voiceStatus.textContent = 'Voice control is off.';
+  voiceStatus.setAttribute('role', 'status');
+  voiceStatus.setAttribute('aria-live', 'polite');
+
+  document.body.prepend(voiceStatus);
+  document.body.prepend(voiceButton);
+
+  if (!SpeechRecognition) {
+    voiceButton.disabled = true;
+    voiceStatus.textContent =
+      'Speech recognition is not supported in this browser.';
+  } else {
+    const recognition = new SpeechRecognition();
+
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    let listening = false;
+    let restarting = false;
+
+    voiceButton.addEventListener('click', () => {
+      if (listening) {
+        listening = false;
+        recognition.stop();
+        voiceButton.textContent = 'Start Voice Control';
+        voiceStatus.textContent = 'Voice control is off.';
+      } else {
+        listening = true;
+
+        try {
+          recognition.start();
+          voiceButton.textContent = 'Stop Listening';
+          voiceStatus.textContent = 'Listening...';
+        } catch (error) {
+          voiceStatus.textContent = 'Could not start microphone.';
+          console.error(error);
+        }
+      }
+    });
+
+    recognition.onresult = async (event) => {
+      const result = event.results[event.results.length - 1];
+      if (!result.isFinal) return;
+
+      const transcript = result[0].transcript.trim();
+
+      voiceStatus.textContent = `Heard: "${transcript}"`;
+
+      try {
+        const response = await fetch(
+          'http://localhost:3000/classify',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ transcript })
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(`Server returned ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        switch (data.command) {
+          case 'NEXT_STITCH':
+            advance();
+            voiceStatus.textContent = 'Moved to the next stitch.';
+            break;
+
+          case 'PREVIOUS_STITCH':
+            setBack();
+            voiceStatus.textContent = 'Moved back one stitch.';
+            break;
+
+          case 'NEXT_ROW':
+            advanceRow();
+            voiceStatus.textContent = 'Moved to the next row.';
+            break;
+
+          case 'PREVIOUS_ROW':
+            setBackRow();
+            voiceStatus.textContent = 'Moved to the previous row.';
+            break;
+
+          default:
+            voiceStatus.textContent =
+              `Didn't recognize: "${transcript}"`;
+        }
+
+      } catch (error) {
+        console.error('Voice command error:', error);
+        voiceStatus.textContent =
+          'Could not connect to the AI server.';
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Speech recognition error:', event.error);
+      voiceStatus.textContent =
+        `Microphone error: ${event.error}`;
+    };
+
+    recognition.onend = () => {
+      if (listening && !restarting) {
+        restarting = true;
+
+        setTimeout(() => {
+          restarting = false;
+
+          if (listening) {
+            try {
+              recognition.start();
+            } catch (error) {
+              console.error('Could not restart microphone:', error);
+            }
+          }
+        }, 300);
+      } else {
+        voiceButton.textContent = 'Start Voice Control';
+      }
+    };
+  }
+
   render();
 });
